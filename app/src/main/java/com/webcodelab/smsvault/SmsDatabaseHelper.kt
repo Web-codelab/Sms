@@ -134,6 +134,20 @@ object VaultPrefs {
         SecurityKeyStore.saveSecurityKey(context, apiKey)
     }
 
+    private const val KEY_YOUTUBE_API_KEY = "youtube_api_key"
+
+    fun getYoutubeApiKey(context: Context): String {
+        return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_YOUTUBE_API_KEY, "") ?: ""
+    }
+
+    fun setYoutubeApiKey(context: Context, key: String) {
+        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_YOUTUBE_API_KEY, key.trim())
+            .apply()
+    }
+
     fun getSyncIntervalMinutes(context: Context): Int {
         return context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_SYNC_INTERVAL_MINUTES, 15)

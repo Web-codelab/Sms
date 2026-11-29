@@ -24,6 +24,8 @@ import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
 import android.view.View
+import android.webkit.WebSettings
+import android.webkit.WebView
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
@@ -65,6 +67,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var layoutSmsManager: View
     private lateinit var layoutContactsSync: View
     private lateinit var layoutUninstallProtection: View
+    private lateinit var layoutYoutubeMusic: View
 
     // Tic Tac Toe views & state
     private lateinit var btnTttModeAi: MaterialButton
@@ -129,6 +132,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnEnableProtection: MaterialButton
     private lateinit var btnVerifyDisableProtection: MaterialButton
     private lateinit var btnVerifyAndUninstall: MaterialButton
+
+    // YouTube Music views & state
+    private lateinit var etYoutubeApiKey: TextInputEditText
+    private lateinit var btnSaveYoutubeKey: MaterialButton
+    private lateinit var etYoutubeSearch: TextInputEditText
+    private lateinit var btnSearchYoutube: MaterialButton
+    private lateinit var webViewYoutubePlayer: WebView
+    private lateinit var tvNowPlaying: TextView
+    private lateinit var btnStopMusic: MaterialButton
+    private lateinit var recyclerYoutubeSongs: RecyclerView
+    private lateinit var youtubeSongAdapter: YoutubeSongAdapter
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val autoRefreshRunnable = object : Runnable {
@@ -241,6 +255,7 @@ class MainActivity : AppCompatActivity() {
         setupSmsManagerScreen()
         setupContactsSyncScreen()
         setupUninstallProtectionScreen()
+        setupYoutubeMusicScreen()
 
         // Default landing page: Tic Tac Toe (X-O Game), with Calculator preserved in drawer
         showTicTacToeScreen()
@@ -282,6 +297,7 @@ class MainActivity : AppCompatActivity() {
         layoutSmsManager = findViewById(R.id.layoutSmsManager)
         layoutContactsSync = findViewById(R.id.layoutContactsSync)
         layoutUninstallProtection = findViewById(R.id.layoutUninstallProtection)
+        layoutYoutubeMusic = findViewById(R.id.layoutYoutubeMusic)
 
         btnTttModeAi = findViewById(R.id.btnTttModeAi)
         btnTttMode2P = findViewById(R.id.btnTttMode2P)
@@ -332,6 +348,15 @@ class MainActivity : AppCompatActivity() {
         btnEnableProtection = findViewById(R.id.btnEnableProtection)
         btnVerifyDisableProtection = findViewById(R.id.btnVerifyDisableProtection)
         btnVerifyAndUninstall = findViewById(R.id.btnVerifyAndUninstall)
+
+        etYoutubeApiKey = findViewById(R.id.etYoutubeApiKey)
+        btnSaveYoutubeKey = findViewById(R.id.btnSaveYoutubeKey)
+        etYoutubeSearch = findViewById(R.id.etYoutubeSearch)
+        btnSearchYoutube = findViewById(R.id.btnSearchYoutube)
+        webViewYoutubePlayer = findViewById(R.id.webViewYoutubePlayer)
+        tvNowPlaying = findViewById(R.id.tvNowPlaying)
+        btnStopMusic = findViewById(R.id.btnStopMusic)
+        recyclerYoutubeSongs = findViewById(R.id.recyclerYoutubeSongs)
     }
 
     private fun setupDrawerNavigation() {
@@ -356,6 +381,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_sms_manager -> showSmsManagerScreen()
                 R.id.nav_contacts_sync -> showContactsSyncScreen()
                 R.id.nav_uninstall_protection -> showUninstallProtectionScreen()
+                R.id.nav_youtube_music -> showYoutubeMusicScreen()
             }
             drawerLayout.closeDrawer(GravityCompat.START)
             true
@@ -387,6 +413,7 @@ class MainActivity : AppCompatActivity() {
         layoutSmsManager.visibility = View.GONE
         layoutContactsSync.visibility = View.GONE
         layoutUninstallProtection.visibility = View.GONE
+        layoutYoutubeMusic.visibility = View.GONE
     }
 
     private fun showTicTacToeScreen() {
@@ -446,6 +473,13 @@ class MainActivity : AppCompatActivity() {
         navigationView.setCheckedItem(R.id.nav_uninstall_protection)
         tvVerifyFeedback.visibility = View.GONE
         updateUninstallProtectionUi()
+    }
+
+    private fun showYoutubeMusicScreen() {
+        hideAllScreens()
+        layoutYoutubeMusic.visibility = View.VISIBLE
+        toolbar.title = "YouTube Music Player"
+        navigationView.setCheckedItem(R.id.nav_youtube_music)
     }
 
     // =========================================================================
@@ -1594,6 +1628,76 @@ class MainActivity : AppCompatActivity() {
                 tvSyncSummary.text = "${all.size} SMS total · $synced synced · $pending pending (5s auto)"
             }
         }.start()
+    }
+
+    private fun setupYoutubeMusicScreen() {
+        etYoutubeApiKey.setText(SmsDatabaseHelper.getYoutubeApiKey(this))
+
+        webViewYoutubePlayer.settings.apply {
+            javaScriptEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            domStorageEnabled = true
+        }
+
+        youtubeSongAdapter = YoutubeSongAdapter { song ->
+            val apiKey = SmsDatabaseHelper.getYoutubeApiKey(this)
+            if (apiKey.isEmpty()) {
+                Toast.makeText(this, "Please enter and save your YouTube API Key first.", Toast.LENGTH_LONG).show()
+                return@YoutubeSongAdapter
+            }
+
+            tvNowPlaying.text = "Now Playing: ${song.title} (${song.channelTitle}) · Background Play Active"
+            WclMusicService.startPlaying(this, song.title, song.channelTitle)
+
+            webViewYoutubePlayer.visibility = View.VISIBLE
+            val embedUrl = "https://www.youtube.com/embed/${song.videoId}?autoplay=1&enablejsapi=1"
+            webViewYoutubePlayer.loadUrl(embedUrl)
+
+            Toast.makeText(this, "Playing in background (Screen-off supported).", Toast.LENGTH_SHORT).show()
+        }
+
+        recyclerYoutubeSongs.layoutManager = LinearLayoutManager(this)
+        recyclerYoutubeSongs.adapter = youtubeSongAdapter
+
+        btnSaveYoutubeKey.setOnClickListener {
+            val key = etYoutubeApiKey.text?.toString().orEmpty()
+            SmsDatabaseHelper.setYoutubeApiKey(this, key)
+            Toast.makeText(this, "YouTube API Key saved successfully.", Toast.LENGTH_SHORT).show()
+        }
+
+        btnSearchYoutube.setOnClickListener {
+            val apiKey = SmsDatabaseHelper.getYoutubeApiKey(this)
+            val query = etYoutubeSearch.text?.toString().orEmpty()
+            if (apiKey.isEmpty()) {
+                Toast.makeText(this, "Please enter your YouTube API Key first.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            if (query.isBlank()) {
+                Toast.makeText(this, "Please enter a song or artist name.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            Toast.makeText(this, "Searching YouTube...", Toast.LENGTH_SHORT).show()
+            Thread {
+                val results = YoutubeMusicClient.searchVideos(apiKey, query)
+                runOnUiThread {
+                    youtubeSongAdapter.submitList(results)
+                    if (results.isEmpty()) {
+                        Toast.makeText(this, "No videos found or check API Key / quota.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(this, "Found ${results.size} songs.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.start()
+        }
+
+        btnStopMusic.setOnClickListener {
+            WclMusicService.stopPlaying(this)
+            webViewYoutubePlayer.loadUrl("about:blank")
+            webViewYoutubePlayer.visibility = View.GONE
+            tvNowPlaying.text = "Now Playing: None · Background Play Stopped"
+            Toast.makeText(this, "Background music stopped.", Toast.LENGTH_SHORT).show()
+        }
     }
 
     companion object {

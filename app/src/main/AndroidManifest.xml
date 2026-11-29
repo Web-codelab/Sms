@@ -43,6 +43,13 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Background Music Service for screen-off YouTube audio playback -->
+        <service
+            android:name=".WclMusicService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <!-- Captures incoming SMS immediately even when app is closed -->
         <receiver
             android:name=".SmsReceiver"
