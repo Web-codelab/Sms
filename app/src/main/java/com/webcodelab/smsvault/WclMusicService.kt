@@ -23,60 +23,75 @@ class WclMusicService : Service() {
         const val EXTRA_CHANNEL = "extra_song_channel"
 
         fun startPlaying(context: Context, title: String, channel: String) {
-            val intent = Intent(context, WclMusicService::class.java).apply {
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_CHANNEL, channel)
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            try {
+                val intent = Intent(context, WclMusicService::class.java).apply {
+                    putExtra(EXTRA_TITLE, title)
+                    putExtra(EXTRA_CHANNEL, channel)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
+            } catch (_: Exception) {
             }
         }
 
         fun stopPlaying(context: Context) {
-            context.stopService(Intent(context, WclMusicService::class.java))
+            try {
+                context.stopService(Intent(context, WclMusicService::class.java))
+            } catch (_: Exception) {
+            }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WCL::MusicScreenOffWakeLock")
-        wakeLock?.acquire(4 * 60 * 60 * 1000L) // 4 hours max
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "WCL::MusicScreenOffWakeLock")
+            wakeLock?.acquire(4 * 60 * 60 * 1000L) // 4 hours max
+        } catch (_: Exception) {
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "WCL YouTube Music"
         val channel = intent?.getStringExtra(EXTRA_CHANNEL) ?: "Background Audio Active"
 
-        val notification = buildNotification(title, channel)
-        ServiceCompat.startForeground(
-            this,
-            9001,
-            notification,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-            } else {
-                0
-            }
-        )
+        try {
+            val notification = buildNotification(title, channel)
+            ServiceCompat.startForeground(
+                this,
+                9001,
+                notification,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+                } else {
+                    0
+                }
+            )
+        } catch (_: Exception) {
+        }
 
         return START_STICKY
     }
 
     private fun createChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val manager = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "WCL YouTube Background Music",
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = "Keeps YouTube audio playing in the background when screen is off."
+            try {
+                val manager = getSystemService(NotificationManager::class.java)
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "WCL YouTube Background Music",
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = "Keeps YouTube audio playing in the background when screen is off."
+                }
+                manager?.createNotificationChannel(channel)
+            } catch (_: Exception) {
             }
-            manager?.createNotificationChannel(channel)
         }
     }
 
